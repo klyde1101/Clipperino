@@ -52,6 +52,7 @@ jobs:
         run: cargo test --manifest-path src-tauri/Cargo.toml --lib
 
       - name: Build Tauri bundles and publish GitHub Release
+        id: tauri-release
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -61,9 +62,21 @@ jobs:
           tagName: v__VERSION__
           releaseName: "Clipperino v__VERSION__"
           releaseBody: |
-            Windows x64 installers for Clipperino (includes bundled `yt-dlp` and `ffmpeg` sidecars under GPL-3.0).
+            Windows x64 builds for Clipperino (includes bundled `yt-dlp` and `ffmpeg` sidecars under GPL-3.0).
 
             - **NSIS Installer (recommended)**: `Clipperino_*_x64-setup.exe`
+            - **Portable ZIP (no install)**: `Clipperino_*_x64_portable.zip`
             - **MSI Installer**: `Clipperino_*_x64_en-US.msi`
           releaseDraft: true
-          prerelease: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
+
+      - name: Package & upload portable ZIP
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ./scripts/package-portable.ps1
+          $zip = Get-ChildItem "src-tauri\target\release\bundle\Clipperino_*_x64_portable.zip" | Select-Object -First 1
+          if ($zip -and "${{ steps.tauri-release.outputs.releaseId }}") {
+            gh release upload "${{ github.ref_name }}" $zip.FullName --clobber
+          }
