@@ -61,8 +61,9 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: v__VERSION__
-          releaseName: "Clipperino v__VERSION__"
+          tagName: ${{ github.ref_name }}
+          releaseName: "Clipperino ${{ github.ref_name }}"
+          args: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY == '' && '--config {"bundle":{"createUpdaterArtifacts":false}}' || '' }}
           releaseBody: |
             Windows x64 builds for Clipperino (includes bundled `yt-dlp` and `ffmpeg` sidecars under GPL-3.0).
 
@@ -77,8 +78,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          ./scripts/package-portable.ps1
+          $ver = "${{ github.ref_name }}".TrimStart('v')
+          ./scripts/package-portable.ps1 -Version $ver
           $zip = Get-ChildItem "src-tauri\target\release\bundle\Clipperino_*_x64_portable.zip" | Select-Object -First 1
-          if ($zip -and "${{ steps.tauri-release.outputs.releaseId }}") {
+          if ($zip) {
             gh release upload "${{ github.ref_name }}" $zip.FullName --clobber
           }
