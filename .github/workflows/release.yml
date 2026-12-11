@@ -69,18 +69,19 @@ jobs:
 
             - **NSIS Installer (recommended)**: `Clipperino_*_x64-setup.exe`
             - **Portable ZIP (no install)**: `Clipperino_*_x64_portable.zip`
+            - **Portable 7-Zip (smallest)**: `Clipperino_*_x64_portable.7z`
             - **MSI Installer**: `Clipperino_*_x64_en-US.msi`
-          releaseDraft: true
+          releaseDraft: false
           prerelease: ${{ contains(github.ref_name, '-') }}
 
-      - name: Package & upload portable ZIP
+      - name: Package & upload portable archives (.zip + .7z)
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $ver = "${{ github.ref_name }}".TrimStart('v')
           ./scripts/package-portable.ps1 -Version $ver
-          $zip = Get-ChildItem "src-tauri\target\release\bundle\Clipperino_*_x64_portable.zip" | Select-Object -First 1
-          if ($zip) {
-            gh release upload "${{ github.ref_name }}" $zip.FullName --clobber
+          $archives = Get-ChildItem "src-tauri\target\release\bundle\Clipperino_*_x64_portable.*" | Where-Object { $_.Extension -in '.zip', '.7z' }
+          foreach ($f in $archives) {
+            gh release upload "${{ github.ref_name }}" $f.FullName --clobber
           }
