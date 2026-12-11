@@ -1,5 +1,8 @@
-import { Settings, Sun, Moon, Cookie } from "lucide-react";
+import { Settings, Sun, Moon, Cookie, Github } from "lucide-react";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import type { AppSettings } from "../types";
+
+const GITHUB_REPO_URL = "https://github.com/klyde1101/Clipperino";
 
 interface TopBarProps {
   settings: AppSettings;
@@ -20,6 +23,14 @@ export function TopBar({
       : settings.cookieMode === "file"
         ? "TXT"
         : "OFF";
+
+  const handleOpenGitHub = async () => {
+    try {
+      await openUrl(GITHUB_REPO_URL);
+    } catch {
+      window.open(GITHUB_REPO_URL, "_blank", "noopener,noreferrer");
+    }
+  };
 
   return (
     <header
@@ -43,6 +54,22 @@ export function TopBar({
 
       {/* Right: Operational Controls */}
       <div className="flex items-center gap-1.5">
+        {/* GitHub Repository Button */}
+        <button
+          type="button"
+          onClick={handleOpenGitHub}
+          className="h-8 w-8 flex items-center justify-center border rounded-[2px] transition-colors cursor-pointer hover:opacity-90"
+          style={{
+            borderColor: "var(--border-hairline)",
+            backgroundColor: "var(--bg-canvas)",
+            color: "var(--text-secondary)",
+          }}
+          title="Open Clipperino on GitHub"
+          aria-label="Open Clipperino on GitHub"
+        >
+          <Github className="w-3.5 h-3.5" strokeWidth={1.6} />
+        </button>
+
         {/* Cookies Indicator */}
         <button
           type="button"

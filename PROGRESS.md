@@ -92,6 +92,9 @@ All required MVP and open-source release tasks for `v0.1.1` are complete. Option
 
 ## 5. Changelog
 
+### `2026-12-11` — TopBar GitHub Repository Button
+- Added a Swiss-styled GitHub icon button beside the cookie status button in `src/components/TopBar.tsx` that opens `https://github.com/klyde1101/Clipperino` via `@tauri-apps/plugin-opener` (`openUrl`, with browser fallback). Verified with `pnpm run build` (0 errors).
+
 ### `2026-12-11` — Pre-Commit Audit Fixes, Sidecar Bootstrap Hardening & Full Doc Sync
 - **Hardened `scripts/fetch-sidecars.ps1`**: Switched to `%SystemRoot%\System32\curl.exe`, pinned `--proto =https --proto-redir =https` and explicit `--max-filesize` caps, staged downloads inside `src-tauri/binaries/` (never `%TEMP%`), and enforced SHA-256 verification against pinned `yt-dlp` `SHA2-256SUMS` and BtbN FFmpeg `checksums.sha256` before executing or installing.
 - **Refined `yt-dlp` Flags (`sidecar.rs`, `analyzer.rs`, `downloader.rs`)**:
