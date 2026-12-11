@@ -1,5 +1,8 @@
 # CLIPPERINO
 
+Latest Version Download:
+https://github.com/klyde1101/Clipperino/releases/tag/v0.1.2-beta.1
+
 Windows desktop lossless media downloader for **YouTube, Twitch, Facebook, Instagram, TikTok, X, and 18+ adult websites**. Built with **Tauri v2** (Rust + WebView2 + React + TypeScript + Tailwind CSS v4) and bundled `yt-dlp.exe` + `ffmpeg.exe` sidecars.
 
 ## Features
