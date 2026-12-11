@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Frontend build output
+dist/
+
+# Tauri / Rust build artifacts
+src-tauri/target/
+
+# Large sidecar binaries & staging temp files (fetch via scripts/fetch-sidecars.ps1)
+src-tauri/binaries/*.exe
+src-tauri/binaries/.*-staging-*
+
+# Local AI skills & generated diagram scratch artifacts
+.agents/
+skills-lock.json
+.archify/
+
+# Signing keys & secrets
+*.key
+*.pem
+.env
+.env.*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log
