@@ -16,11 +16,22 @@ src-tauri/binaries/.*-staging-*
 skills-lock.json
 .archify/
 
-# Signing keys & secrets
+# Signing keys, cookies & secrets
 *.key
 *.pem
 .env
 .env.*
+cookies.txt
+*cookies*.txt
+
+# Runtime staging & downloaded/test media artifacts
+.clipperino-tmp/
+*.mp4
+*.mkv
+*.webm
+*.m4a
+*.part
+*.ytdl
 
 # OS / Editor
 .DS_Store

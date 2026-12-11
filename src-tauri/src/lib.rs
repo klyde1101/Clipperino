@@ -1,5 +1,6 @@
 pub mod analyzer;
 pub mod downloader;
+pub mod javguru;
 pub mod models;
 pub mod settings;
 pub mod sidecar;

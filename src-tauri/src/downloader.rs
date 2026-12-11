@@ -12,6 +12,7 @@ use tokio::sync::{Mutex, Notify, RwLock, Semaphore};
 use uuid::Uuid;
 
 use crate::analyzer::validate_media_url;
+use crate::javguru::{validate_resolved_embed_url, verify_embed_host_is_public};
 use crate::models::{AppSettings, DownloadSelectionItem, DownloadTaskState};
 use crate::settings::cookie_args;
 use crate::sidecar::{
@@ -650,7 +651,10 @@ impl DownloadManager {
 
         // Validate every item's URL and format/subtitle arguments before touching disk
         for item in &items {
-            validate_media_url(&item.url)?;
+            let (plat, clean_url, ref_opt) = validate_download_item_url(item)?;
+            if matches!(plat, "javguru" | "sulasok") && ref_opt.is_some() {
+                verify_embed_host_is_public(&clean_url).await?;
+            }
             if item.kind == "subtitle" {
                 if let Some(ref lang) = item.sub_lang {
                     validate_sub_lang(lang)?;
@@ -821,7 +825,10 @@ impl DownloadManager {
                 .cloned()
                 .ok_or_else(|| "Original download metadata unavailable for retry.".to_string())?
         };
-        validate_media_url(&item.url)?;
+        let (retry_plat, retry_url, retry_ref) = validate_download_item_url(&item)?;
+        if matches!(retry_plat, "javguru" | "sulasok") && retry_ref.is_some() {
+            verify_embed_host_is_public(&retry_url).await?;
+        }
         if item.kind == "subtitle" {
             if let Some(ref lang) = item.sub_lang {
                 validate_sub_lang(lang)?;
@@ -953,9 +960,22 @@ impl DownloadManager {
         }
 
         // Validate URL upfront so per-host pacing strictly keys on server-validated platform (never untrusted IPC `item.platform`)
-        let (validated_platform, validated_url) = match validate_media_url(&item.url) {
-            Ok(v) => v,
-            Err(e) => {
+        let (validated_platform, validated_url, validated_referer) =
+            match validate_download_item_url(&item) {
+                Ok(v) => v,
+                Err(e) => {
+                    self.update_and_emit(&app, &task_id, |t| {
+                        t.status = "error".to_string();
+                        t.error = Some(e);
+                    })
+                    .await;
+                    self.cleanup_task_maps(&task_id).await;
+                    self.persist_history().await;
+                    return;
+                }
+            };
+        if validated_platform == "javguru" && validated_referer.is_some() {
+            if let Err(e) = verify_embed_host_is_public(&validated_url).await {
                 self.update_and_emit(&app, &task_id, |t| {
                     t.status = "error".to_string();
                     t.error = Some(e);
@@ -965,7 +985,7 @@ impl DownloadManager {
                 self.persist_history().await;
                 return;
             }
-        };
+        }
 
         // 1) Acquire per-host permit first (if Safe Host Pacing ON) so one site never starves global slots
         let _host_permit = if settings.safe_host_pacing {
@@ -1637,6 +1657,26 @@ fn clean_metric(raw: &str) -> String {
     }
 }
 
+/// Validates a download item's target URL and optional referer.
+/// Standard platforms must match `validate_media_url` directly; `jav.guru` resolved
+/// embeds must carry a validated `jav.guru` referer AND a safe public HTTPS embed URL.
+pub fn validate_download_item_url(
+    item: &DownloadSelectionItem,
+) -> Result<(&'static str, String, Option<String>), String> {
+    if item.platform == "javguru" || item.platform == "sulasok" {
+        if let Some(ref raw_ref) = item.referer {
+            let (ref_plat, clean_ref) = validate_media_url(raw_ref)?;
+            if ref_plat != item.platform {
+                return Err(format!("Invalid {} referer URL.", item.platform));
+            }
+            let clean_embed = validate_resolved_embed_url(&item.url)?;
+            return Ok((ref_plat, clean_embed, Some(clean_ref)));
+        }
+    }
+    let (plat, clean_url) = validate_media_url(&item.url)?;
+    Ok((plat, clean_url, None))
+}
+
 /// Builds the exact discrete argv array passed to `yt-dlp` for a download task.
 /// Enforces strict no-reencode rules, argument allowlists, and `--` before the URL.
 pub fn build_download_args(
@@ -1664,7 +1704,15 @@ pub(crate) fn build_download_args_with_node(
     settings: &AppSettings,
     node_available: bool,
 ) -> Result<Vec<String>, String> {
-    let (_, clean_url) = validate_media_url(validated_url)?;
+    let (_, clean_url, clean_referer) =
+        if (item.platform == "javguru" || item.platform == "sulasok") && item.referer.is_some() {
+        let mut check_item = item.clone();
+        check_item.url = validated_url.to_string();
+        validate_download_item_url(&check_item)?
+    } else {
+        let (plat, u) = validate_media_url(validated_url)?;
+        (plat, u, None)
+    };
 
     let mut args: Vec<String> = vec![
         "--ignore-config".to_string(),
@@ -1675,6 +1723,10 @@ pub(crate) fn build_download_args_with_node(
     if node_available {
         args.push("--js-runtimes".to_string());
         args.push("node".to_string());
+    }
+    if let Some(ref_url) = clean_referer {
+        args.push("--referer".to_string());
+        args.push(ref_url);
     }
     args.extend([
         "--newline".to_string(),
@@ -2117,6 +2169,7 @@ mod tests {
         let known_item = DownloadSelectionItem {
             kind: "video".to_string(),
             url: "https://www.youtube.com/watch?v=jNQXAC9IVRw".to_string(),
+            referer: None,
             title: "Clip".to_string(),
             platform: "youtube".to_string(),
             format_id: "137".to_string(),
@@ -2174,6 +2227,7 @@ mod tests {
         let item = DownloadSelectionItem {
             kind: "audio".to_string(),
             url: "https://www.youtube.com/watch?v=jNQXAC9IVRw".to_string(),
+            referer: None,
             title: "Track".to_string(),
             platform: "youtube".to_string(),
             format_id: "140".to_string(),

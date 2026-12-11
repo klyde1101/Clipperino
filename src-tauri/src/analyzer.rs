@@ -56,6 +56,65 @@ pub fn detect_platform(raw_url: &str) -> Option<&'static str> {
         return Some("twitch");
     }
 
+    if clean_host == "tiktok.com"
+        || clean_host == "m.tiktok.com"
+        || clean_host == "vm.tiktok.com"
+        || clean_host == "vt.tiktok.com"
+        || clean_host.ends_with(".tiktok.com")
+    {
+        return Some("tiktok");
+    }
+
+    if clean_host == "x.com"
+        || clean_host == "mobile.x.com"
+        || clean_host == "twitter.com"
+        || clean_host == "mobile.twitter.com"
+        || clean_host == "fxtwitter.com"
+        || clean_host == "vxtwitter.com"
+        || clean_host == "fixupx.com"
+        || clean_host.ends_with(".x.com")
+        || clean_host.ends_with(".twitter.com")
+    {
+        return Some("x");
+    }
+
+    if clean_host == "jav.guru" || clean_host.ends_with(".jav.guru") {
+        return Some("javguru");
+    }
+
+    if clean_host == "pornhub.com"
+        || clean_host == "pornhubpremium.com"
+        || clean_host.ends_with(".pornhub.com")
+    {
+        return Some("pornhub");
+    }
+
+    if clean_host == "xvideos.com" || clean_host.ends_with(".xvideos.com") {
+        return Some("xvideos");
+    }
+
+    if clean_host == "xhamster.com" || clean_host.ends_with(".xhamster.com") {
+        return Some("xhamster");
+    }
+
+    if clean_host == "spankbang.com" || clean_host.ends_with(".spankbang.com") {
+        return Some("spankbang");
+    }
+
+    if clean_host == "eporner.com" || clean_host.ends_with(".eporner.com") {
+        return Some("eporner");
+    }
+
+    if clean_host == "sulasok.mom"
+        || clean_host.ends_with(".sulasok.mom")
+        || clean_host == "sulasokvid.icu"
+        || clean_host.ends_with(".sulasokvid.icu")
+        || clean_host == "sulasok.tv"
+        || clean_host.ends_with(".sulasok.tv")
+    {
+        return Some("sulasok");
+    }
+
     None
 }
 
@@ -169,7 +228,7 @@ pub fn validate_media_url(raw_url: &str) -> Result<(&'static str, String), Strin
     }
 
     let platform = detect_platform(trimmed).ok_or_else(|| {
-        "Unsupported host. Clipperino only allows YouTube, Twitch, Facebook, and Instagram URLs."
+        "Unsupported host. Clipperino supports YouTube, Twitch, Facebook, Instagram, TikTok, X, jav.guru, PornHub, XVideos, XHamster, SpankBang, and Eporner."
             .to_string()
     })?;
 
@@ -287,13 +346,184 @@ fn reject_playlist_or_channel_url(parsed: &Url, platform: &str) -> Result<(), St
                 );
             }
         }
+        "tiktok" => {
+            if clean_host == "vm.tiktok.com" || clean_host == "vt.tiktok.com" {
+                if path.is_empty() || path == "/" {
+                    return Err("Enter a specific TikTok video URL.".to_string());
+                }
+                return Ok(());
+            }
+            let segments: Vec<&str> = lower_path
+                .split('/')
+                .filter(|s| !s.is_empty())
+                .collect();
+            let is_video = match segments.as_slice() {
+                [user, "video" | "photo", id, ..] if user.starts_with('@') && !id.is_empty() => true,
+                ["t" | "v", id, ..] if !id.is_empty() => true,
+                _ => false,
+            };
+            if !is_video {
+                return Err(
+                    "TikTok profiles, feeds, and tags are not supported. Paste a specific video URL."
+                        .to_string(),
+                );
+            }
+        }
+        "x" => {
+            let segments: Vec<&str> = lower_path
+                .split('/')
+                .filter(|s| !s.is_empty())
+                .collect();
+            let is_status = match segments.as_slice() {
+                [user, "status" | "statuses", id, ..]
+                    if !user.is_empty() && id.chars().all(|c| c.is_ascii_digit()) =>
+                {
+                    true
+                }
+                ["i", "web", "status", id, ..]
+                    if !id.is_empty() && id.chars().all(|c| c.is_ascii_digit()) =>
+                {
+                    true
+                }
+                _ => false,
+            };
+            if !is_status {
+                return Err(
+                    "X/Twitter profiles, timelines, and searches are not supported. Paste a specific post (/status/<id>) URL."
+                        .to_string(),
+                );
+            }
+        }
+        "javguru" => {
+            let has_search = parsed.query_pairs().any(|(k, _)| k == "s");
+            let segments: Vec<&str> = lower_path
+                .split('/')
+                .filter(|s| !s.is_empty())
+                .collect();
+            let is_blocked_listing = has_search
+                || segments.is_empty()
+                || matches!(
+                    segments[0],
+                    "category"
+                        | "tag"
+                        | "actress"
+                        | "studio"
+                        | "maker"
+                        | "series"
+                        | "page"
+                        | "search"
+                        | "wp-admin"
+                        | "wp-content"
+                        | "most-watched-rank"
+                );
+            let is_video_page = !is_blocked_listing
+                && segments.len() >= 1
+                && segments[0].chars().all(|c| c.is_ascii_digit());
+            if !is_video_page {
+                return Err(
+                    "jav.guru listings, categories, and search pages are not supported. Paste a specific video URL (e.g. jav.guru/<id>/<slug>/)."
+                        .to_string(),
+                );
+            }
+        }
+        "pornhub" => {
+            let is_video = (lower_path == "/view_video.php"
+                && parsed.query_pairs().any(|(k, v)| k == "viewkey" && !v.is_empty()))
+                || lower_path.starts_with("/embed/");
+            if !is_video {
+                return Err(
+                    "PornHub channels, playlists, and search pages are not supported. Paste a single video URL."
+                        .to_string(),
+                );
+            }
+        }
+        "xvideos" => {
+            let is_video = lower_path.starts_with("/video.")
+                || (lower_path.starts_with("/video")
+                    && lower_path[6..].chars().next().is_some_and(|c| c.is_ascii_digit()))
+                || lower_path.starts_with("/embedframe/");
+            if !is_video {
+                return Err(
+                    "XVideos profiles, channels, and tags are not supported. Paste a single video URL."
+                        .to_string(),
+                );
+            }
+        }
+        "xhamster" => {
+            let is_video = lower_path.starts_with("/videos/") || lower_path.starts_with("/embed/");
+            if !is_video {
+                return Err(
+                    "XHamster channels, categories, and searches are not supported. Paste a single video URL."
+                        .to_string(),
+                );
+            }
+        }
+        "spankbang" => {
+            let segments: Vec<&str> = lower_path
+                .split('/')
+                .filter(|s| !s.is_empty())
+                .collect();
+            let is_video = matches!(segments.as_slice(), [id, "video" | "embed", ..] if !id.is_empty());
+            if !is_video {
+                return Err(
+                    "SpankBang playlists, profiles, and searches are not supported. Paste a single video URL."
+                        .to_string(),
+                );
+            }
+        }
+        "eporner" => {
+            let is_video = lower_path.starts_with("/video-")
+                || lower_path.starts_with("/hd-porn/")
+                || lower_path.starts_with("/embed/");
+            if !is_video {
+                return Err(
+                    "Eporner categories and search pages are not supported. Paste a single video URL."
+                        .to_string(),
+                );
+            }
+        }
+        "sulasok" => {
+            let has_id = parsed
+                .query_pairs()
+                .any(|(k, v)| k.eq_ignore_ascii_case("id") && !v.trim().is_empty());
+            let has_search = parsed
+                .query_pairs()
+                .any(|(k, _)| k.eq_ignore_ascii_case("search"))
+                || (!has_id
+                    && parsed
+                        .query_pairs()
+                        .any(|(k, _)| k.eq_ignore_ascii_case("s")));
+            let is_listing = lower_path.is_empty()
+                || lower_path == "/"
+                || lower_path == "/search.php"
+                || lower_path == "/categories.php"
+                || lower_path == "/contact.php"
+                || lower_path == "/dmca.php"
+                || lower_path == "/2257.php"
+                || lower_path == "/termsofservices.php"
+                || lower_path.starts_with("/category/")
+                || lower_path == "/category"
+                || lower_path.starts_with("/tag/")
+                || lower_path.starts_with("/tags/")
+                || lower_path.starts_with("/actor/")
+                || lower_path.starts_with("/actors/")
+                || lower_path.starts_with("/search/")
+                || lower_path == "/search"
+                || lower_path.starts_with("/page/");
+            if has_search || is_listing {
+                return Err(
+                    "Sulasok homepages, categories, tags, and search pages are not supported. Paste a single video URL."
+                        .to_string(),
+                );
+            }
+        }
         _ => {}
     }
 
     Ok(())
 }
 
-fn is_non_public_ip(ip: IpAddr) -> bool {
+pub(crate) fn is_non_public_ip(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => {
             v4.is_loopback()
@@ -352,13 +582,23 @@ pub fn validate_thumbnail_url(raw: &str) -> Option<String> {
 /// Builds the exact discrete argv array passed to `yt-dlp` for metadata analysis.
 /// Always places `--` before the validated URL and never uses a shell string.
 pub fn build_analyze_args(validated_url: &str, settings: &AppSettings) -> Vec<String> {
-    build_analyze_args_with_node(validated_url, settings, has_node_runtime())
+    build_analyze_args_full(validated_url, settings, has_node_runtime(), None)
 }
 
+#[cfg(test)]
 pub(crate) fn build_analyze_args_with_node(
     validated_url: &str,
     settings: &AppSettings,
     node_available: bool,
+) -> Vec<String> {
+    build_analyze_args_full(validated_url, settings, node_available, None)
+}
+
+pub(crate) fn build_analyze_args_full(
+    validated_url: &str,
+    settings: &AppSettings,
+    node_available: bool,
+    referer: Option<&str>,
 ) -> Vec<String> {
     let mut args: Vec<String> = vec![
         "--ignore-config".to_string(),
@@ -369,6 +609,10 @@ pub(crate) fn build_analyze_args_with_node(
     if node_available {
         args.push("--js-runtimes".to_string());
         args.push("node".to_string());
+    }
+    if let Some(ref_url) = referer {
+        args.push("--referer".to_string());
+        args.push(ref_url.to_string());
     }
     args.extend([
         "--dump-single-json".to_string(),
@@ -389,7 +633,7 @@ pub(crate) fn build_analyze_args_with_node(
     args
 }
 
-async fn read_stream_capped<R: AsyncRead + Unpin>(
+pub(crate) async fn read_stream_capped<R: AsyncRead + Unpin>(
     mut reader: R,
     max_bytes: usize,
 ) -> Result<(Vec<u8>, bool), std::io::Error> {
@@ -422,11 +666,96 @@ pub async fn analyze_media_url(
 
     let platform = platform_str.to_string();
 
+    // For jav.guru (no native yt-dlp extractor), resolve all embedded streaming service tabs
+    // (Stream VO, Stream LU, Stream SB, etc.) and try each candidate in priority order until yt-dlp succeeds.
+    let (targets, fallback_title, fallback_thumb): (
+        Vec<(String, Option<String>)>,
+        Option<String>,
+        Option<String>,
+    ) = if platform_str == "javguru" {
+        let res = crate::javguru::resolve_javguru_embed(&validated_url).await?;
+        let pairs = res
+            .candidates
+            .into_iter()
+            .take(5)
+            .map(|c| (c.embed_url, Some(c.referer)))
+            .collect();
+        (pairs, res.page_title, res.page_thumbnail)
+    } else if platform_str == "sulasok" {
+        let res = crate::javguru::resolve_sulasok_embed(&validated_url).await?;
+        let pairs = res
+            .candidates
+            .into_iter()
+            .take(5)
+            .map(|c| (c.embed_url, Some(c.referer)))
+            .collect();
+        (pairs, res.page_title, res.page_thumbnail)
+    } else {
+        (vec![(validated_url.clone(), None)], None, None)
+    };
+
     let yt_dlp = resolve_sidecar_path(app, "yt-dlp")
         .ok_or_else(|| "yt-dlp sidecar binary not found. Verify src-tauri/binaries.".to_string())?;
 
-    let mut cmd = hidden_command(&yt_dlp);
-    cmd.args(build_analyze_args(&validated_url, settings));
+    let mut last_err = String::from("Analysis failed.");
+
+    for (target_url, resolved_referer) in targets {
+        match run_yt_dlp_analyze_once(
+            &yt_dlp,
+            &target_url,
+            resolved_referer.as_deref(),
+            &platform,
+            settings,
+            &active_pid_slot,
+        )
+        .await
+        {
+            Ok(mut analysis) => {
+                if let Some(ref_url) = resolved_referer {
+                    analysis.referer = Some(ref_url);
+                    analysis.webpage_url = target_url;
+                    if let Some(ref t) = fallback_title {
+                        let lower = analysis.title.to_ascii_lowercase();
+                        if analysis.title == "Untitled Media"
+                            || lower == "embed"
+                            || lower == "index"
+                            || lower == "master"
+                            || lower == "playlist"
+                            || lower.len() < 4
+                        {
+                            analysis.title = t.clone();
+                        }
+                    }
+                    if analysis.thumbnail.is_none() {
+                        analysis.thumbnail = fallback_thumb.clone();
+                    }
+                }
+                return Ok(analysis);
+            }
+            Err(err) => {
+                last_err = err;
+            }
+        }
+    }
+
+    Err(last_err)
+}
+
+async fn run_yt_dlp_analyze_once(
+    yt_dlp: &std::path::Path,
+    target_url: &str,
+    resolved_referer: Option<&str>,
+    platform: &str,
+    settings: &AppSettings,
+    active_pid_slot: &Arc<Mutex<Option<u32>>>,
+) -> Result<MediaAnalysis, String> {
+    let mut cmd = hidden_command(yt_dlp);
+    cmd.args(build_analyze_args_full(
+        target_url,
+        settings,
+        has_node_runtime(),
+        resolved_referer,
+    ));
     cmd.stdin(Stdio::null());
     cmd.stdout(Stdio::piped());
     cmd.stderr(Stdio::piped());
@@ -534,7 +863,7 @@ pub async fn analyze_media_url(
     let json: Value = serde_json::from_str(&stdout)
         .map_err(|e| format!("Failed to parse yt-dlp metadata JSON: {e}"))?;
 
-    parse_media_json(&json, &validated_url, &platform)
+    parse_media_json(&json, target_url, platform)
 }
 
 /// Parses yt-dlp metadata JSON into Clipperino's 3-column lossless format matrix,
@@ -961,6 +1290,7 @@ pub fn parse_media_json(
     Ok(MediaAnalysis {
         url: validated_url.to_string(),
         webpage_url,
+        referer: None,
         platform: platform.to_string(),
         title,
         uploader,

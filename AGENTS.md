@@ -6,7 +6,7 @@
 
 ## 1. Project Overview
 
-**Clipperino** is a Windows desktop multi-format lossless media downloader for **YouTube, Twitch, Facebook, and Instagram** (licensed under GPL-3.0).
+**Clipperino** is a Windows desktop multi-format lossless media downloader for **YouTube, Twitch, Facebook, Instagram, TikTok, X, jav.guru, Sulasok TV, PornHub, XVideos, XHamster, SpankBang, and Eporner** (licensed under GPL-3.0).
 
 - **Workspace**: `c:\xampp\htdocs\Clipperino`
 - **Desktop Framework**: Tauri v2 (`tauri` 2.x, WebView2, Rust 2021 edition)
@@ -30,7 +30,8 @@ Clipperino/
 ├── LICENSE                          # GNU General Public License v3.0 (GPL-3.0)
 ├── .github/workflows/release.yml    # GitHub Actions Windows release & installer pipeline
 ├── scripts/
-│   └── fetch-sidecars.ps1           # Downloads yt-dlp & BtbN FFmpeg GPL sidecars
+│   ├── fetch-sidecars.ps1           # Downloads yt-dlp & BtbN FFmpeg GPL sidecars
+│   └── package-portable.ps1         # Packages portable .zip & .7z Windows archives
 ├── package.json                     # Frontend & Tauri CLI scripts (pnpm)
 ├── vite.config.ts                   # Vite + React + Tailwind CSS v4 config (port 1420)
 ├── index.html                       # Root HTML shell (defaults to class="dark")
@@ -64,6 +65,7 @@ Clipperino/
         ├── sidecar.rs               # Sidecar resolution, CREATE_NO_WINDOW, taskkill tree
         ├── settings.rs              # Persistent settings.json + yt-dlp cookie arg builder
         ├── analyzer.rs              # yt-dlp JSON format parser -> 3 categorized columns
+        ├── javguru.rs               # jav.guru & Sulasok TV embed/Vidara resolver (bounded curl.exe HTTPS, DNS-public SSRF guard, anti-bot fail-fast)
         ├── downloader.rs            # Tokio Semaphore engine, isolated temp dirs, remux -c copy
         └── security_tests.rs        # Automated SSRF, command injection & path traversal tests
 ```
@@ -87,7 +89,7 @@ Clipperino/
    - Final filenames are sanitized for Windows and allocated under `filename_lock` (`Title [Label].ext`, `Title [Label] (1).ext`, ...) with atomic sibling-temp fallback on cross-drive moves.
 3. **Security Hardening, Hidden Processes & Process-Tree Cancellation**:
    - All Windows subprocesses (`yt-dlp`, `ffmpeg`, `taskkill.exe`, `curl.exe`) MUST set `.creation_flags(0x0800_0000)` (`CREATE_NO_WINDOW`). System executables (`taskkill.exe`, `curl.exe`) MUST resolve explicitly from `%SystemRoot%\System32` (`resolve_system32_binary`), and `curl.exe` MUST pin `--proto =https --proto-redir =https` with explicit `--max-filesize` caps.
-   - All `yt-dlp` invocations MUST pass `--ignore-config`, `--no-playlist`, and `--playlist-items 1` (blocking external `yt-dlp.conf` flag injection and multi-item enumeration), and only pass `--js-runtimes node` when `node` is detected on `PATH` (`has_node_runtime`). All URLs MUST pass `validate_media_url` (`https` upgrade, standard ports only, YouTube/Twitch/Facebook/Instagram allowlist, no `-` prefix/credentials, no playlist/channel/search/profile pages) and be preceded by `--`. `format_id` and `sub_lang` MUST pass allowlist validation (filtered during analysis and enforced before download/retry), and per-host pacing MUST key on the server-validated platform.
+   - All `yt-dlp` invocations MUST pass `--ignore-config`, `--no-playlist`, and `--playlist-items 1` (blocking external `yt-dlp.conf` flag injection and multi-item enumeration), and only pass `--js-runtimes node` when `node` is detected on `PATH` (`has_node_runtime`). All URLs MUST pass `validate_media_url` (`https` upgrade, standard ports only, 13-platform allowlist: YouTube/Twitch/Facebook/Instagram/TikTok/X/jav.guru/Sulasok TV/PornHub/XVideos/XHamster/SpankBang/Eporner, no `-` prefix/credentials, no playlist/channel/search/profile/listing pages) and be preceded by `--`. Resolved `jav.guru` & `Sulasok TV` embeds (`src-tauri/src/javguru.rs`) MUST fetch pages via `System32\curl.exe` (`--proto =https --proto-redir =https --max-redirs 3` with bounded async caps: `4 MiB` HTML / `256 KiB` Vidara API JSON without redirects), fail cleanly on anti-bot/CAPTCHA pages (never bypass), validate both the platform `--referer` and resolved HTTPS embed URL (`validate_download_item_url` + `verify_embed_host_is_public` DNS-rebinding check pre-fetch and pre-download), and enforce `--referer`. `format_id` and `sub_lang` MUST pass allowlist validation (filtered during analysis and enforced before download/retry), and per-host pacing MUST key on the server-validated platform.
    - Sidecar resolution (`resolve_sidecar_path`) checks bundled app directories first and falls back to `PATH` for read-only invocation only; `update_yt_dlp_sidecar` strictly refuses non-bundled `PATH` binaries.
    - Finalized output extensions MUST pass `sanitize_media_extension` (media/subtitle allowlist only) and `ensure_contained_dest` (no traversal outside `output_dir`). `history.json`, `cancel_download`, and `retry_download` `task_id` values MUST be valid UUIDs; `settings.json` and `history.json` writes MUST be atomic (temp file + rename, serialized by lock for `history.json`).
    - `update_yt_dlp_sidecar` MUST download directly into the bundled sidecar's own directory (never `%TEMP%` to avoid TOCTOU), check version against and only replace bundled sidecars (`resolve_bundled_sidecar_path`), verify streaming 64 KiB SHA-256 against `SHA2-256SUMS`, and swap via rollback-safe atomic rename. `scripts/fetch-sidecars.ps1` enforces the same `System32\curl.exe` HTTPS-only + `--max-filesize` + SHA-256 verification rules.
@@ -99,7 +101,7 @@ Clipperino/
    - Border radius strictly `0–2px`. Exposed `1px` hairlines.
    - Typography: Root `17.5px` base scale; `IBM Plex Sans` for labels/headings; `IBM Plex Mono` with `font-variant-numeric: tabular-nums` (`.font-mono-tabular`) for all metrics, resolutions, bitrates, sizes, percentages, speeds, ETAs, and counters.
    - **Color Themes (`src/lib/themes.ts`)**: Default Dark Mode (`#0E0E0E` / `#171717` / `#FF4522`) + 1-click Light Mode toggle, 6 Swiss color presets (`swiss-vermilion`, `zurich-cobalt`, `alpine-emerald`, `amber-signal`, `ultraviolet`, `monochrome`), plus a `custom` theme with Accent/Canvas/Surface color pickers and luminance-computed `--accent-fg` contrast.
-   - **Platform Brand Labels**: YouTube `#FF0000`, Twitch `#9146FF`, Facebook `#1877F2`, Instagram `#E1306C`.
+   - **Platform Brand Labels**: YouTube `#FF0000`, Twitch `#9146FF`, Facebook `#1877F2`, Instagram `#E1306C`, TikTok `#FF0050`, X `#1D9BF0`, jav.guru `#E11D48`, Sulasok TV `#F43F5E`, PornHub `#FF9000`, XVideos `#DE2600`, XHamster `#E34449`, SpankBang `#FF6B00`, Eporner `#D61F3C`.
 
 ---
 
@@ -111,8 +113,8 @@ Clipperino/
 | `get_settings` | — | `AppSettings` | Load persisted app settings |
 | `update_settings` | `newSettings: AppSettings` | `AppSettings` | Persist settings & live-update Tokio Semaphore limit |
 | `get_sidecar_status` | — | `SidecarStatus` | Verify `yt-dlp` & `ffmpeg` paths and versions |
-| `detect_supported_url` | `url: string` | `string \| null` | Platform classification (`youtube`/`twitch`/`facebook`/`instagram`) |
-| `analyze_url` | `url: string` | `MediaAnalysis` | Run bounded `yt-dlp --ignore-config -4 --socket-timeout 15 --no-playlist --playlist-items 1 --dump-single-json` (plus `--js-runtimes node` if detected; 2s cooldown, 45s timeout, 16 MiB cap) and categorize formats |
+| `detect_supported_url` | `url: string` | `string \| null` | Platform classification (`youtube`/`twitch`/`facebook`/`instagram`/`tiktok`/`x`/`javguru`/`sulasok`/`pornhub`/`xvideos`/`xhamster`/`spankbang`/`eporner`) |
+| `analyze_url` | `url: string` | `MediaAnalysis` | Run bounded `yt-dlp --ignore-config -4 --socket-timeout 15 --no-playlist --playlist-items 1 --dump-single-json` (resolving `jav.guru`/`Sulasok TV` embeds + `--referer` first when needed; plus `--js-runtimes node` if detected; 2s cooldown, 45s timeout, 16 MiB cap) and categorize formats |
 | `cancel_analysis` | — | `void` | Terminate any active in-flight `yt-dlp` analysis process tree |
 | `start_downloads` | `items: DownloadSelectionItem[]` | `DownloadTaskState[]` | Disk-preflight & enqueue simultaneous downloads onto per-host + global Tokio Semaphores |
 | `get_download_tasks` | — | `DownloadTaskState[]` | List all queue tasks (newest first) |

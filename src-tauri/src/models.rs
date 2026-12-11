@@ -238,6 +238,8 @@ pub struct SubtitleOption {
 pub struct MediaAnalysis {
     pub url: String,
     pub webpage_url: String,
+    #[serde(default)]
+    pub referer: Option<String>,
     pub platform: String,
     pub title: String,
     pub uploader: String,
@@ -255,6 +257,8 @@ pub struct MediaAnalysis {
 pub struct DownloadSelectionItem {
     pub kind: String, // "video" | "audio" | "subtitle"
     pub url: String,
+    #[serde(default)]
+    pub referer: Option<String>,
     pub title: String,
     pub platform: String,
     pub format_id: String,

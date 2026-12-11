@@ -1,6 +1,6 @@
 [package]
 name = "clipperino"
-version = "0.1.1"
+version = "0.1.2"
 description = "Clipperino — Swiss multi-format lossless media downloader"
 authors = ["Clipperino"]
 edition = "2021"

@@ -6,8 +6,8 @@ use crate::analyzer::{
 };
 use crate::downloader::{
     allocate_unique_path, build_download_args, ensure_contained_dest, sanitize_filename,
-    sanitize_media_extension, validate_format_id, validate_sub_lang, ConcurrencyLimiter,
-    DownloadManager,
+    sanitize_media_extension, validate_download_item_url, validate_format_id, validate_sub_lang,
+    ConcurrencyLimiter, DownloadManager,
 };
 use crate::models::{AppSettings, CookieBrowser, CookieMode, DownloadSelectionItem};
 use crate::settings::{cookie_args, sanitize_hex_color, sanitize_speed_limit};
@@ -29,6 +29,7 @@ fn sample_video_item(url: &str) -> DownloadSelectionItem {
         sub_is_auto: false,
         label: "1080p MP4 H.264".to_string(),
         estimated_bytes: Some(1024),
+        referer: None,
     }
 }
 
@@ -128,9 +129,11 @@ fn rejects_invalid_and_unsupported_domains_while_allowing_supported_platforms() 
         "ht!tp://www.youtube.com/watch?v=1",
         "https://example.com/video.mp4",
         "https://vimeo.com/123456789",
-        "https://www.tiktok.com/@user/video/123",
-        "https://x.com/user/status/123",
         "https://dailymotion.com/video/x8abc",
+        "https://tiktok.com.evil.com/@user/video/123",
+        "https://x.com.evil.com/user/status/123",
+        "https://jav.guru.evil.com/12345/sample/",
+        "https://pornhub.com.evil.com/view_video.php?viewkey=ph123",
     ];
 
     for u in unsupported {
@@ -152,6 +155,18 @@ fn rejects_invalid_and_unsupported_domains_while_allowing_supported_platforms() 
         ("https://fb.watch/abc123/", "facebook"),
         ("https://www.instagram.com/reel/ABC123/", "instagram"),
         ("https://instagr.am/p/XYZ789/", "instagram"),
+        ("https://www.tiktok.com/@user/video/7123456789012345678", "tiktok"),
+        ("https://vm.tiktok.com/ZM8abc123/", "tiktok"),
+        ("https://x.com/user/status/1234567890123456789", "x"),
+        ("https://twitter.com/i/status/1234567890123456789", "x"),
+        ("https://jav.guru/123456/sample-video-slug/", "javguru"),
+        ("https://www.pornhub.com/view_video.php?viewkey=ph654321", "pornhub"),
+        ("https://www.xvideos.com/video.abc123/sample_title", "xvideos"),
+        ("https://xhamster.com/videos/sample-video-123456", "xhamster"),
+        ("https://spankbang.com/abcde/video/sample+title", "spankbang"),
+        ("https://www.eporner.com/video-AbCdEf12345/sample-title/", "eporner"),
+        ("https://sulasok.mom/sample-video-slug/", "sulasok"),
+        ("https://sulasokvid.icu/watch.php?id=DtwiJLHism&s=vidara", "sulasok"),
     ];
 
     for (u, expected_platform) in valid {
@@ -324,6 +339,7 @@ fn download_args_reject_injected_format_ids_and_subtitle_langs() {
             sub_is_auto: false,
             label: "EN VTT".to_string(),
             estimated_bytes: None,
+            referer: None,
         };
         assert!(
             build_download_args(&item, base_url, Path::new("t"), Path::new("f"), &settings)
@@ -351,6 +367,7 @@ fn download_args_enforce_strict_no_reencode_for_audio_and_subtitles() {
         sub_is_auto: false,
         label: "160k OPUS".to_string(),
         estimated_bytes: None,
+        referer: None,
     };
     let audio_args =
         build_download_args(&audio_item, url, Path::new("t"), Path::new("f"), &settings).unwrap();
@@ -372,6 +389,7 @@ fn download_args_enforce_strict_no_reencode_for_audio_and_subtitles() {
         sub_is_auto: true,
         label: "EN AUTO".to_string(),
         estimated_bytes: None,
+        referer: None,
     };
     let sub_args =
         build_download_args(&sub_item, url, Path::new("t"), Path::new("f"), &settings).unwrap();
@@ -522,6 +540,7 @@ async fn finalize_output_file_neutralizes_traversal_title_and_executable_payload
         sub_is_auto: false,
         label: r"..\pwn.cmd".to_string(),
         estimated_bytes: None,
+        referer: None,
     };
 
     let mgr = DownloadManager::new(4, None);
@@ -721,6 +740,35 @@ fn upgrades_http_rejects_nonstandard_ports_and_blocks_profiles_or_search() {
         // Instagram profiles & homepages
         "https://www.instagram.com/",
         "https://www.instagram.com/someuser/",
+        // TikTok profiles, search, explore, live
+        "https://www.tiktok.com/",
+        "https://www.tiktok.com/@creator",
+        "https://www.tiktok.com/@creator/live",
+        "https://www.tiktok.com/search?q=test",
+        // X / Twitter profiles, home, search
+        "https://x.com/",
+        "https://x.com/home",
+        "https://x.com/someuser",
+        "https://x.com/search?q=clipperino",
+        // jav.guru listings, categories, tags, search
+        "https://jav.guru/",
+        "https://jav.guru/category/censored/",
+        "https://jav.guru/tag/subtitled/",
+        "https://jav.guru/?s=query",
+        // 18+ site homepages, categories, channels, searches
+        "https://www.pornhub.com/",
+        "https://www.pornhub.com/video/search?search=test",
+        "https://www.xvideos.com/",
+        "https://www.xvideos.com/tags/test",
+        "https://xhamster.com/",
+        "https://xhamster.com/categories/test",
+        "https://spankbang.com/",
+        "https://spankbang.com/s/test/",
+        "https://www.eporner.com/",
+        "https://www.eporner.com/cat/hd-1080p/",
+        "https://sulasok.mom/",
+        "https://sulasok.mom/category/pinay/",
+        "https://sulasokvid.icu/?s=test",
     ];
     for u in blocked {
         assert!(
@@ -728,4 +776,73 @@ fn upgrades_http_rejects_nonstandard_ports_and_blocks_profiles_or_search() {
             "Expected URL to be rejected: {u}"
         );
     }
+}
+
+#[test]
+fn validates_javguru_embed_referer_and_blocks_ssrf_or_forged_referers() {
+    let settings = AppSettings::default();
+    let valid_javguru_item = DownloadSelectionItem {
+        kind: "video".to_string(),
+        url: "https://cdn.example-embed.net/e/abc123".to_string(),
+        title: "Sample JAV".to_string(),
+        platform: "javguru".to_string(),
+        format_id: "hls-1080".to_string(),
+        paired_audio_id: None,
+        is_progressive: true,
+        target_ext: "mp4".to_string(),
+        sub_lang: None,
+        sub_is_auto: false,
+        label: "1080p MP4".to_string(),
+        estimated_bytes: None,
+        referer: Some("https://jav.guru/123456/sample-video/".to_string()),
+    };
+
+    let (plat, embed_url, ref_opt) = validate_download_item_url(&valid_javguru_item).unwrap();
+    assert_eq!(plat, "javguru");
+    assert_eq!(embed_url, "https://cdn.example-embed.net/e/abc123");
+    assert_eq!(
+        ref_opt.as_deref(),
+        Some("https://jav.guru/123456/sample-video/")
+    );
+
+    let args = build_download_args(
+        &valid_javguru_item,
+        &embed_url,
+        Path::new("t"),
+        Path::new("f"),
+        &settings,
+    )
+    .unwrap();
+    assert!(args
+        .windows(2)
+        .any(|w| w == ["--referer", "https://jav.guru/123456/sample-video/"]));
+    assert_eq!(args[args.len() - 2], "--");
+    assert_eq!(args[args.len() - 1], "https://cdn.example-embed.net/e/abc123");
+
+    // Forged non-jav.guru referer must fail
+    let mut forged_ref = valid_javguru_item.clone();
+    forged_ref.referer = Some("https://www.youtube.com/watch?v=jNQXAC9IVRw".to_string());
+    assert!(validate_download_item_url(&forged_ref).is_err());
+
+    // SSRF embed targets with a valid jav.guru referer must fail
+    for ssrf_embed in [
+        "http://127.0.0.1/e/1",
+        "https://169.254.169.254/latest/meta-data/",
+        "https://localhost/e/1",
+        "https://192.168.1.10/e/1",
+        "file:///etc/passwd",
+        "https://cdn.example-embed.net:8443/e/1",
+    ] {
+        let mut bad = valid_javguru_item.clone();
+        bad.url = ssrf_embed.to_string();
+        assert!(
+            validate_download_item_url(&bad).is_err(),
+            "SSRF embed URL should fail: {ssrf_embed}"
+        );
+    }
+
+    // Missing referer with arbitrary non-allowlisted host must fail
+    let mut no_ref = valid_javguru_item.clone();
+    no_ref.referer = None;
+    assert!(validate_download_item_url(&no_ref).is_err());
 }

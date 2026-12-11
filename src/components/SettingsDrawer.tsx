@@ -812,7 +812,7 @@ export function SettingsDrawer({
               className="text-[0.74rem]"
               style={{ color: "var(--text-muted)" }}
             >
-              Automatically detects YouTube, Twitch, Facebook, and Instagram URLs from your clipboard when Clipperino gains window focus.
+              Automatically detects supported video URLs (YouTube, TikTok, X, Twitch, Facebook, Instagram, jav.guru, and 18+ sites) from your clipboard when Clipperino gains window focus.
             </p>
           </div>
 

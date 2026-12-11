@@ -1,7 +1,7 @@
 # PROGRESS.md — Clipperino Development Tracker
 
-> **Last Updated**: 2026-12-11 21:35 (+08:00)  
-> **Current Phase**: `v0.1.1` Pre-Commit Hardened & Docs Synced (`49/49` Tests Passing)  
+> **Last Updated**: 2026-12-12 05:10 (+08:00)  
+> **Current Phase**: `v0.1.2` Pre-Commit Audited, Archify Regenerated & Docs Synced (`53/53` Tests Passing — 44 Rust + 9 Frontend)  
 > **Sync Rule**: Update this file after every meaningful change so all AI tools and contributors share an exact picture of what is built, verified, and remaining. See [`AGENTS.md`](./AGENTS.md) for architecture and non-negotiable constraints.
 
 ---
@@ -12,11 +12,11 @@
 |---|---|---|
 | Toolchain & Prerequisites | **Done** | Node `v26.14.0`, pnpm `10.28.0`, Rust `1.100.1`, Cargo `1.100.1`, VS 2022 Build Tools (`MSVC 14.44.35207` + Windows SDK `10.0.26100.0`), WebView2 `158.0.4370.61` |
 | Sidecar Binaries | **Done** | `yt-dlp-x86_64-pc-windows-msvc.exe` (`2026.12.06`) & `ffmpeg-x86_64-pc-windows-msvc.exe` (`N-129786`) verified via `scripts/fetch-sidecars.ps1` |
-| Tauri v2 + React + Tailwind v4 Scaffold | **Done** | `package.json`, `vite.config.ts`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` (`com.clipperino.desktop`, `v0.1.1`), capabilities, app icons |
-| Rust Backend Engine | **Done** | Hidden Windows processes (`CREATE_NO_WINDOW`), `--ignore-config`, `--no-playlist --playlist-items 1`, conditional `--js-runtimes node`, process-tree cancellation (`System32\taskkill /F /T`), global Tokio `Semaphore` (1–8) + Safe Host Pacing (max 3/site), `2s` analysis cooldown, `8 GB` default max file size + disk preflight, hidden `.clipperino-tmp` staging, `90s` stall & `10m` remux watchdogs, strict no-reencode policy, browser & `cookies.txt` support |
-| Swiss Style UI Frontend | **Done** | Scaled typography (`17.5px` root + `rem` badges), Dark/Light toggle, 6 color theme presets + custom hex color picker (`--accent-fg` auto-contrast), minimalist TopBar, brand-colored platform labels (YouTube `#FF0000`, Twitch `#9146FF`, Facebook `#1877F2`, Instagram `#E1306C`), bundled IBM Plex Sans & IBM Plex Mono (`tabular-nums`), 0–2px radius, exposed 1px hairlines, 3-column multi-select, live transfer queue, presets + synced speed-limit slider, window-focus clipboard auto-detect |
-| Live End-to-End Runtime QA | **Done** | User verified live analysis, downloads, clipboard auto-detect, and theme toggle |
-| Release Build & Windows Installers (`v0.1.1`) | **Done** | `clipperino.exe`, `Clipperino_0.1.1_x64_en-US.msi` (91.67 MiB), and `Clipperino_0.1.1_x64-setup.exe` (72.96 MiB) built with 0 warnings/errors |
+| Tauri v2 + React + Tailwind v4 Scaffold | **Done** | `package.json`, `vite.config.ts`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` (`com.clipperino.desktop`, `v0.1.2`), capabilities, app icons |
+| Rust Backend Engine | **Done** | 13-platform single-VOD engine (`YouTube`, `Twitch`, `Facebook`, `Instagram`, `TikTok`, `X`, `jav.guru` & `Sulasok TV` custom embed/Vidara resolver + `--referer` + bounded `curl.exe` + DNS-public SSRF/anti-bot guards, `PornHub`, `XVideos`, `XHamster`, `SpankBang`, `Eporner`), hidden Windows processes (`CREATE_NO_WINDOW`), `--ignore-config`, `--no-playlist --playlist-items 1`, conditional `--js-runtimes node`, process-tree cancellation (`System32\taskkill /F /T`), global Tokio `Semaphore` (1–8) + Safe Host Pacing (max 3/site), `2s` analysis cooldown, `8 GB` default max file size + disk preflight, hidden `.clipperino-tmp` staging, `90s` stall & `10m` remux watchdogs, strict no-reencode policy, browser & `cookies.txt` support |
+| Swiss Style UI Frontend | **Done** | Scaled typography (`17.5px` root + `rem` badges), Dark/Light toggle, 6 color theme presets + custom hex color picker (`--accent-fg` auto-contrast), minimalist TopBar + GitHub button, brand-colored badges for all 13 platforms, bundled IBM Plex Sans & IBM Plex Mono (`tabular-nums`), 0–2px radius, exposed 1px hairlines, 3-column multi-select, live transfer queue, presets + synced speed-limit slider, window-focus clipboard auto-detect |
+| Live End-to-End Runtime QA | **Done** | User verified live analysis, downloads, clipboard auto-detect, and theme toggle; `v0.1.1-beta.1` published on GitHub Releases |
+| Release Build & Windows Installers (`v0.1.1-beta.1`) | **Done** | Automated CI `.msi`, NSIS `.exe`, and portable `.zip`/`.7z` published on GitHub Releases (`v0.1.2-beta.1` ready to tag) |
 | Open-Source GitHub Packaging | **Done** | `LICENSE` (GPL-3.0), `SECURITY.md`, SHA-256-hardened `scripts/fetch-sidecars.ps1`, `.github/workflows/release.yml`, `CONTRIBUTING.md`, `AGENTS.md`, `README.md` |
 
 ---
@@ -87,10 +87,20 @@ All required MVP and open-source release tasks for `v0.1.1` are complete. Option
 | 2026-12-11 20:11 | `cargo test --lib` + `cargo check` + `pnpm test` + `pnpm run build` (review fixes + resource/timeout/cleanup upgrades) | PASS (38/38 Rust tests, 9/9 frontend tests, 0 errors, 0 warnings) |
 | 2026-12-11 20:18 | `cargo test --lib` + `cargo check` + `pnpm test` + `pnpm run build` (security re-verification patches) | PASS (40/40 Rust tests, 9/9 frontend tests, 0 errors, 0 warnings) |
 | 2026-12-11 21:35 | `cargo test --lib` + `cargo check` + `pnpm test` (glob) + `fetch-sidecars.ps1` syntax check (pre-commit audit fixes & doc sync) | PASS (40/40 Rust tests, 9/9 frontend tests, 0 errors, 0 warnings) |
+| 2026-12-12 02:14 | `pnpm test` + `pnpm run build` + `cargo test --lib` + `cargo check` (`v0.1.2` TikTok, X, jav.guru & 18+ platform expansion) | PASS (44/44 Rust tests, 9/9 frontend tests, 0 errors, 0 warnings) |
+| 2026-12-12 05:10 | 5-phase pre-commit audit: `javguru.rs` bounded stream + redirect/DNS hardening, Archify v0.1.2 diagrams, full doc sync, `.gitignore` hygiene, `pnpm test` + `cargo test --lib` | PASS (44/44 Rust tests, 9/9 frontend tests, 0 errors, 0 warnings) |
 
 ---
 
 ## 5. Changelog
+
+### `2026-12-12` — `v0.1.2` Platform Expansion (TikTok, X, jav.guru, Sulasok TV & 18+ Sites)
+- **Custom `jav.guru` & Sulasok TV Embed Resolver (`src-tauri/src/javguru.rs`)**: Added pure-Rust embed resolver fetching pages via pinned `System32\curl.exe` (`--proto =https --proto-redir =https --max-filesize 4194304 --max-time 20 -4`), filtering ad/widget iframes (`creative.`, `/widgets/`, `smartpop`, `campaignid=`), following internal `jav.guru` stream bridge tabs (Stream VO / LU / SB) and extracting `.m3u8` / `.mp4` / base64 `iframe_url` / `<iframe src>` candidates, failing cleanly on Cloudflare/CAPTCHA anti-bot gates, enforcing `validate_resolved_embed_url` + async DNS-public `verify_embed_host_is_public`, and auto-trying up to 5 ranked stream candidates until `yt-dlp` succeeds.
+- **Native 9-Platform Expansion (`analyzer.rs`, `downloader.rs`, `models.rs`, `formatters.ts`)**: Added single-VOD validation, brand colors/badges, and clipboard auto-detect for **TikTok**, **X (Twitter)**, **jav.guru**, **Sulasok TV** (`sulasok.mom` / `sulasokvid.icu` / `sulasok.tv`), **PornHub**, **XVideos**, **XHamster**, **SpankBang**, and **Eporner**; threaded optional `--referer` through `MediaAnalysis`, `DownloadSelectionItem`, `analyzer.rs`, and `downloader.rs` (`validate_download_item_url`).
+- **Version & Tests**: Bumped app version to `0.1.2` (`package.json`, `Cargo.toml`, `tauri.conf.json`, `App.tsx`) and expanded test suite to `53/53` passing (`44` Rust + `9` frontend).
+
+### `2026-12-11` — `v0.1.1-beta.1` GitHub Release & Portable Packaging
+- Added `scripts/package-portable.ps1` (`.zip` + `.7z` portable archives) and updated `.github/workflows/release.yml` for SHA-256 git clone, automatic unsigned fallback when `TAURI_SIGNING_PRIVATE_KEY` is unset, and automated prerelease publication (`v0.1.1-beta.1`).
 
 ### `2026-12-11` — TopBar GitHub Repository Button
 - Added a Swiss-styled GitHub icon button beside the cookie status button in `src/components/TopBar.tsx` that opens `https://github.com/klyde1101/Clipperino` via `@tauri-apps/plugin-opener` (`openUrl`, with browser fallback). Verified with `pnpm run build` (0 errors).

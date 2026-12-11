@@ -103,7 +103,7 @@ export default function App() {
     message: "",
   });
   const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
-  const [appVersion, setAppVersion] = useState("0.1.1");
+  const [appVersion, setAppVersion] = useState("0.1.2");
   const [exitPromptOpen, setExitPromptOpen] = useState(false);
   const [shuttingDown, setShuttingDown] = useState(false);
   const pendingUpdateRef = useRef<Update | null>(null);
@@ -380,6 +380,7 @@ export default function App() {
         items.push({
           kind: "video",
           url: analysis.webpageUrl || analysis.url,
+          referer: analysis.referer ?? null,
           title: analysis.title,
           platform: analysis.platform,
           formatId: vid.formatId,
@@ -399,6 +400,7 @@ export default function App() {
         items.push({
           kind: "audio",
           url: analysis.webpageUrl || analysis.url,
+          referer: analysis.referer ?? null,
           title: analysis.title,
           platform: analysis.platform,
           formatId: aud.formatId,
@@ -418,6 +420,7 @@ export default function App() {
         items.push({
           kind: "subtitle",
           url: analysis.webpageUrl || analysis.url,
+          referer: analysis.referer ?? null,
           title: analysis.title,
           platform: analysis.platform,
           formatId: sub.id,
@@ -891,7 +894,7 @@ export default function App() {
                 runAnalyze(detected.url, false);
               }
             }}
-            placeholder="Paste YouTube, Twitch, Facebook, or Instagram URL — or copy a link and focus this window..."
+            placeholder="Paste YouTube, TikTok, X, Twitch, FB, IG, or 18+ video URL — or copy a link and focus this window..."
             className="w-full h-full bg-transparent outline-none text-sm font-mono-tabular"
             style={{ color: "var(--text-primary)" }}
             spellCheck={false}
@@ -1266,9 +1269,10 @@ export default function App() {
               className="mt-3 text-sm max-w-xl leading-relaxed"
               style={{ color: "var(--text-secondary)" }}
             >
-              Copy any YouTube, Twitch, Facebook, or Instagram link and focus
-              Clipperino — or paste directly above — to inspect streams across
-              three independent columns and dispatch simultaneous downloads.
+              Copy any YouTube, TikTok, X, Twitch, Facebook, Instagram, jav.guru,
+              or supported 18+ video link and focus Clipperino — or paste
+              directly above — to inspect streams across three independent
+              columns and dispatch simultaneous downloads.
             </p>
 
             {/* Swiss 3-Column Spec Grid */}

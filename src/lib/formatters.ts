@@ -56,10 +56,23 @@ export function formatViews(views: number | null | undefined): string {
   return `${views} VIEWS`;
 }
 
-export type SupportedPlatform = "youtube" | "twitch" | "facebook" | "instagram";
+export type SupportedPlatform =
+  | "youtube"
+  | "twitch"
+  | "facebook"
+  | "instagram"
+  | "tiktok"
+  | "x"
+  | "javguru"
+  | "pornhub"
+  | "xvideos"
+  | "xhamster"
+  | "spankbang"
+  | "eporner"
+  | "sulasok";
 
 /**
- * Extracts and validates a YouTube, Twitch, Facebook, or Instagram media URL from raw text / clipboard.
+ * Extracts and validates a supported media URL from raw text / clipboard.
  */
 export function extractSupportedUrl(raw: string): { url: string; platform: SupportedPlatform } | null {
   const trimmed = raw.trim();
@@ -159,6 +172,156 @@ export function extractSupportedUrl(raw: string): { url: string; platform: Suppo
       return null;
     }
 
+    if (
+      host === "tiktok.com" ||
+      host === "m.tiktok.com" ||
+      host === "vm.tiktok.com" ||
+      host === "vt.tiktok.com" ||
+      host.endsWith(".tiktok.com")
+    ) {
+      const path = parsed.pathname.toLowerCase();
+      if (host === "vm.tiktok.com" || host === "vt.tiktok.com") {
+        return path.length > 1
+          ? { url: parsed.toString(), platform: "tiktok" }
+          : null;
+      }
+      const segs = path.split("/").filter(Boolean);
+      const isVideo =
+        (segs.length >= 3 &&
+          segs[0].startsWith("@") &&
+          (segs[1] === "video" || segs[1] === "photo") &&
+          segs[2].length > 0) ||
+        (segs.length >= 2 && (segs[0] === "t" || segs[0] === "v"));
+      return isVideo ? { url: parsed.toString(), platform: "tiktok" } : null;
+    }
+
+    if (
+      host === "x.com" ||
+      host === "mobile.x.com" ||
+      host === "twitter.com" ||
+      host === "mobile.twitter.com" ||
+      host === "fxtwitter.com" ||
+      host === "vxtwitter.com" ||
+      host === "fixupx.com" ||
+      host.endsWith(".x.com") ||
+      host.endsWith(".twitter.com")
+    ) {
+      const segs = parsed.pathname.toLowerCase().split("/").filter(Boolean);
+      const isStatus =
+        (segs.length >= 3 &&
+          (segs[1] === "status" || segs[1] === "statuses") &&
+          /^\d+$/.test(segs[2])) ||
+        (segs.length >= 4 &&
+          segs[0] === "i" &&
+          segs[1] === "web" &&
+          segs[2] === "status" &&
+          /^\d+$/.test(segs[3]));
+      return isStatus ? { url: parsed.toString(), platform: "x" } : null;
+    }
+
+    if (host === "jav.guru" || host.endsWith(".jav.guru")) {
+      const segs = parsed.pathname.toLowerCase().split("/").filter(Boolean);
+      if (
+        !parsed.searchParams.has("s") &&
+        segs.length >= 1 &&
+        /^\d+$/.test(segs[0])
+      ) {
+        return { url: parsed.toString(), platform: "javguru" };
+      }
+      return null;
+    }
+
+    if (
+      host === "pornhub.com" ||
+      host === "pornhubpremium.com" ||
+      host.endsWith(".pornhub.com")
+    ) {
+      const path = parsed.pathname.toLowerCase();
+      if (
+        (path === "/view_video.php" && Boolean(parsed.searchParams.get("viewkey"))) ||
+        path.startsWith("/embed/")
+      ) {
+        return { url: parsed.toString(), platform: "pornhub" };
+      }
+      return null;
+    }
+
+    if (host === "xvideos.com" || host.endsWith(".xvideos.com")) {
+      const path = parsed.pathname.toLowerCase();
+      if (
+        path.startsWith("/video.") ||
+        /^\/video\d+/.test(path) ||
+        path.startsWith("/embedframe/")
+      ) {
+        return { url: parsed.toString(), platform: "xvideos" };
+      }
+      return null;
+    }
+
+    if (host === "xhamster.com" || host.endsWith(".xhamster.com")) {
+      const path = parsed.pathname.toLowerCase();
+      if (path.startsWith("/videos/") || path.startsWith("/embed/")) {
+        return { url: parsed.toString(), platform: "xhamster" };
+      }
+      return null;
+    }
+
+    if (host === "spankbang.com" || host.endsWith(".spankbang.com")) {
+      const segs = parsed.pathname.toLowerCase().split("/").filter(Boolean);
+      if (segs.length >= 2 && (segs[1] === "video" || segs[1] === "embed")) {
+        return { url: parsed.toString(), platform: "spankbang" };
+      }
+      return null;
+    }
+
+    if (host === "eporner.com" || host.endsWith(".eporner.com")) {
+      const path = parsed.pathname.toLowerCase();
+      if (
+        path.startsWith("/video-") ||
+        path.startsWith("/hd-porn/") ||
+        path.startsWith("/embed/")
+      ) {
+        return { url: parsed.toString(), platform: "eporner" };
+      }
+      return null;
+    }
+
+    if (
+      host === "sulasok.mom" ||
+      host.endsWith(".sulasok.mom") ||
+      host === "sulasokvid.icu" ||
+      host.endsWith(".sulasokvid.icu") ||
+      host === "sulasok.tv" ||
+      host.endsWith(".sulasok.tv")
+    ) {
+      const path = parsed.pathname.toLowerCase().replace(/\/+$/, "");
+      const hasId = Boolean(parsed.searchParams.get("id"));
+      const hasSearch =
+        parsed.searchParams.has("search") || (!hasId && parsed.searchParams.has("s"));
+      const isListing =
+        !path ||
+        path === "/" ||
+        path === "/search.php" ||
+        path === "/categories.php" ||
+        path === "/contact.php" ||
+        path === "/dmca.php" ||
+        path === "/2257.php" ||
+        path === "/termsofservices.php" ||
+        path.startsWith("/category/") ||
+        path === "/category" ||
+        path.startsWith("/tag/") ||
+        path.startsWith("/tags/") ||
+        path.startsWith("/actor/") ||
+        path.startsWith("/actors/") ||
+        path.startsWith("/search/") ||
+        path === "/search" ||
+        path.startsWith("/page/");
+      if (!hasSearch && !isListing) {
+        return { url: parsed.toString(), platform: "sulasok" };
+      }
+      return null;
+    }
+
     return null;
   } catch {
     return null;
@@ -175,6 +338,24 @@ export function platformBadgeLabel(platform: string): string {
       return "FACEBOOK";
     case "instagram":
       return "INSTAGRAM";
+    case "tiktok":
+      return "TIKTOK";
+    case "x":
+      return "X";
+    case "javguru":
+      return "JAV.GURU";
+    case "pornhub":
+      return "PORNHUB";
+    case "xvideos":
+      return "XVIDEOS";
+    case "xhamster":
+      return "XHAMSTER";
+    case "spankbang":
+      return "SPANKBANG";
+    case "eporner":
+      return "EPORNER";
+    case "sulasok":
+      return "SULASOK";
     default:
       return "MEDIA";
   }
@@ -190,6 +371,24 @@ export function platformBrandColor(platform: string): string {
       return "#1877F2";
     case "instagram":
       return "#E1306C";
+    case "tiktok":
+      return "#FF0050";
+    case "x":
+      return "#1D9BF0";
+    case "javguru":
+      return "#E11D48";
+    case "pornhub":
+      return "#FF9000";
+    case "xvideos":
+      return "#DE2600";
+    case "xhamster":
+      return "#E34449";
+    case "spankbang":
+      return "#FF6B00";
+    case "eporner":
+      return "#D61F3C";
+    case "sulasok":
+      return "#F43F5E";
     default:
       return "var(--accent)";
   }

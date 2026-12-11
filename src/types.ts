@@ -105,6 +105,7 @@ export interface SubtitleOption {
 export interface MediaAnalysis {
   url: string;
   webpageUrl: string;
+  referer?: string | null;
   platform: string;
   title: string;
   uploader: string;
@@ -120,6 +121,7 @@ export interface MediaAnalysis {
 export interface DownloadSelectionItem {
   kind: "video" | "audio" | "subtitle";
   url: string;
+  referer?: string | null;
   title: string;
   platform: string;
   formatId: string;
